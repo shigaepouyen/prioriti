@@ -4,8 +4,6 @@ Prioriti est une application web minimaliste et auto-hébergeable conçue pour a
 
 L'accès pour les participants se fait via un simple lien partageable, sans aucune inscription requise.
 
-![Image de l'interface finale de l'application Prioriti](image-placeholder.png)
-
 ## ✨ Fonctionnalités
 
 - **Création de Tableaux Instantanée** : Nommez votre tableau et obtenez un lien unique à partager.  
