@@ -35,7 +35,6 @@ document.addEventListener('DOMContentLoaded', () => {
     updateContainer.innerHTML = `<button id="update-prio-btn" class="button">🔄 Mettre à jour l'ordre des priorités</button>`;
     explanationContainer.after(updateContainer);
 
-    // NOUVEAU: Ajout du bouton de suppression du tableau
     const deleteBoardBtn = document.createElement('button');
     deleteBoardBtn.id = 'delete-board-btn';
     deleteBoardBtn.className = 'button button--danger action-btn';
@@ -45,7 +44,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const style = document.createElement('style');
     style.textContent = `
-        /* Styles existants */
         #items-list.updating .item-card { opacity: 0.5; pointer-events: none; }
         #items-list .item-card { transition: all 0.3s ease-in-out; }
         .button--secondary { display: inline-block; margin-top: 1rem; padding: 0.6rem 1.5rem; background-color: transparent; color: var(--primary-color); border: 2px solid var(--primary-color); font-weight: 600; text-decoration: none; border-radius: 5px; transition: all 0.2s ease-in-out; }
@@ -81,12 +79,10 @@ document.addEventListener('DOMContentLoaded', () => {
         .modal-actions { display: flex; gap: 1rem; justify-content: center; }
         .button--danger { background-color: #dc3545; color: white; }
         .button--danger:hover { background-color: #c82333; }
-
-        /* NOUVEAU: Styles pour le bouton de suppression de tableau */
         #delete-board-btn { position: absolute; top: 1rem; right: 1rem; padding: 0.5rem 0.8rem; font-size: 0.9rem; }
-        .board-header { position: relative; padding-right: 180px; /* Espace pour le bouton */ }
+        .board-header { position: relative; padding-right: 180px; }
         @media (max-width: 768px) {
-            .board-header { padding-right: 0; padding-bottom: 4.5rem; /* Espace en bas sur mobile */ }
+            .board-header { padding-right: 0; padding-bottom: 4.5rem; }
             #delete-board-btn { top: auto; bottom: 1rem; right: 1rem; width: calc(100% - 2rem); }
         }
     `;
@@ -99,15 +95,208 @@ document.addEventListener('DOMContentLoaded', () => {
         localStorage.setItem('participantId', participantId);
     }
     
-    const fetchAndRenderSorted = async () => { /* ... (code existant non modifié) ... */ };
-    const updateIndicatorsOnly = (items) => { /* ... (code existant non modifié) ... */ };
-    const fetchAndUpdateIndicators = async () => { /* ... (code existant non modifié) ... */ };
-    const renderItems = (items) => { /* ... (code existant non modifié) ... */ };
-    const handleVote = async (itemId) => { /* ... (code existant non modifié) ... */ };
-    const handleDeleteItem = (itemId) => { /* ... (code existant non modifié) ... */ };
-    const handleEditItem = (itemId) => { /* ... (code existant non modifié) ... */ };
+    const fetchAndRenderSorted = async () => {
+        itemsListEl.classList.add('updating');
+        try {
+            const response = await fetch(`api.php?path=board/${SHARE_LINK}&participant_id=${participantId}`);
+            if (!response.ok) throw new Error('Board not found');
+            const data = await response.json();
+            
+            boardNameEl.textContent = data.board.name;
+            document.title = data.board.name + " - Prioriti";
+            
+            renderItems(data.items);
 
-    // NOUVEAU: Fonction pour gérer la suppression du tableau
+            itemsListEl.classList.add('is-sorting');
+            setTimeout(() => {
+                itemsListEl.classList.remove('is-sorting');
+            }, 800);
+
+        } catch (error) {
+            console.error(error);
+            boardNameEl.textContent = 'Erreur : Tableau non trouvé';
+        } finally {
+            itemsListEl.classList.remove('updating');
+        }
+    };
+
+    const updateIndicatorsOnly = (items) => {
+        items.forEach(item => {
+            const card = itemsListEl.querySelector(`.item-card[data-item-id="${item.id}"]`);
+            if (card) {
+                const scores = card.querySelector('.item-scores');
+                scores.children[0].querySelector('span').textContent = item.priority_score;
+                scores.children[1].querySelector('span').textContent = item.avg_impact;
+                scores.children[2].querySelector('span').textContent = item.avg_effort;
+                scores.children[3].querySelector('span').textContent = item.vote_count;
+            }
+        });
+    };
+
+    const fetchAndUpdateIndicators = async () => {
+        try {
+            const response = await fetch(`api.php?path=board/${SHARE_LINK}&participant_id=${participantId}`);
+            if (!response.ok) return;
+            const data = await response.json();
+            updateIndicatorsOnly(data.items);
+        } catch (error) {
+            console.error(error);
+        }
+    };
+
+    const renderItems = (items) => {
+        itemsListEl.innerHTML = '';
+        if (items.length === 0) {
+            itemsListEl.innerHTML = '<p class="empty-state">Aucune action pour le moment. Ajoutez-en une !</p>';
+            return;
+        }
+
+        items.forEach((item, index) => {
+            const rank = index + 1;
+            const myImpact = item.my_vote ? item.my_vote.impact : 5;
+            const myEffort = item.my_vote ? item.my_vote.effort : 5;
+
+            const card = document.createElement('div');
+            card.className = 'card item-card';
+            card.dataset.itemId = item.id;
+
+            if (item.avg_impact >= 5 && item.avg_effort < 5) { card.dataset.quadrantCategory = 'quick-win'; }
+            else if (item.avg_impact >= 5 && item.avg_effort >= 5) { card.dataset.quadrantCategory = 'major-project'; }
+            else if (item.avg_impact < 5 && item.avg_effort < 5) { card.dataset.quadrantCategory = 'filler'; }
+            else { card.dataset.quadrantCategory = 'time-sink'; }
+
+            card.innerHTML = `
+                <div class="item-info">
+                    <span class="item-rank">#${rank}</span>
+                    <h2 class="item-title">${item.title}</h2>
+                    <div class="item-actions">
+                        <button class="action-btn edit-btn" title="Modifier">✏️</button>
+                        <button class="action-btn delete-btn" title="Supprimer">🗑️</button>
+                    </div>
+                </div>
+                <div class="item-scores">
+                    <div class="score-display"><strong>Score Priorité</strong><span>${item.priority_score}</span></div>
+                    <div class="score-display"><strong>Impact Moy.</strong><span>${item.avg_impact}</span></div>
+                    <div class="score-display"><strong>Effort Moy.</strong><span>${item.avg_effort}</span></div>
+                    <div class="score-display"><strong>Votants</strong><span>${item.vote_count}</span></div>
+                </div>
+                <div class="item-voting">
+                    <div class="slider-group">
+                        <label for="impact-${item.id}">Mon Impact</label>
+                        <input type="range" id="impact-${item.id}" min="1" max="10" value="${myImpact}" data-item-id="${item.id}" data-type="impact">
+                        <span class="slider-value">${myImpact}</span>
+                    </div>
+                    <div class="slider-group">
+                        <label for="effort-${item.id}">Mon Effort</label>
+                        <input type="range" id="effort-${item.id}" min="1" max="10" value="${myEffort}" data-item-id="${item.id}" data-type="effort">
+                        <span class="slider-value">${myEffort}</span>
+                    </div>
+                </div>
+            `;
+            itemsListEl.appendChild(card);
+        });
+    };
+
+    const handleVote = async (itemId) => {
+        const card = document.querySelector(`input[data-item-id="${itemId}"]`).closest('.item-card');
+        const impactSlider = card.querySelector('input[data-type="impact"]');
+        const effortSlider = card.querySelector('input[data-type="effort"]');
+        
+        try {
+            await fetch('api.php?path=vote', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    item_id: parseInt(itemId, 10),
+                    participant_id: participantId,
+                    impact: parseInt(impactSlider.value, 10),
+                    effort: parseInt(effortSlider.value, 10)
+                })
+            });
+            await fetchAndUpdateIndicators();
+        } catch (error) {
+            console.error('Vote failed:', error);
+        }
+    };
+
+    const handleDeleteItem = (itemId) => {
+        const modal = document.createElement('div');
+        modal.className = 'confirm-modal-overlay';
+        modal.innerHTML = `
+            <div class="confirm-modal">
+                <p>Êtes-vous sûr de vouloir supprimer cette action ?</p>
+                <div class="modal-actions">
+                    <button class="button modal-cancel">Annuler</button>
+                    <button class="button modal-confirm button--danger">Supprimer</button>
+                </div>
+            </div>`;
+        document.body.appendChild(modal);
+
+        modal.addEventListener('click', (e) => {
+            if (e.target.classList.contains('modal-cancel') || e.target.classList.contains('confirm-modal-overlay')) {
+                document.body.removeChild(modal);
+            }
+        });
+
+        modal.querySelector('.modal-confirm').addEventListener('click', async () => {
+            try {
+                const response = await fetch(`api.php?path=deleteItem`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ item_id: parseInt(itemId, 10) })
+                });
+                if (!response.ok) throw new Error('Delete failed on server');
+                await fetchAndRenderSorted();
+            } catch (error) {
+                console.error('Delete failed:', error);
+            } finally {
+                if (document.body.contains(modal)) {
+                    document.body.removeChild(modal);
+                }
+            }
+        });
+    };
+
+    const handleEditItem = (itemId) => {
+        const card = itemsListEl.querySelector(`.item-card[data-item-id="${itemId}"]`);
+        const titleEl = card.querySelector('.item-title');
+        const actionsEl = card.querySelector('.item-actions');
+        const currentTitle = titleEl.textContent;
+
+        const inputEl = document.createElement('input');
+        inputEl.type = 'text';
+        inputEl.className = 'edit-title-input';
+        inputEl.value = currentTitle;
+        
+        titleEl.replaceWith(inputEl);
+        inputEl.focus();
+        inputEl.select();
+        actionsEl.style.display = 'none';
+
+        const saveChanges = async () => {
+            const newTitle = inputEl.value.trim();
+            if (newTitle && newTitle !== currentTitle) {
+                try {
+                    const response = await fetch(`api.php?path=updateItem`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ item_id: parseInt(itemId, 10), title: newTitle })
+                    });
+                     if (!response.ok) throw new Error('Update failed on server');
+                } catch (error) {
+                    console.error('Update failed:', error);
+                }
+            }
+            await fetchAndRenderSorted();
+        };
+
+        inputEl.addEventListener('blur', saveChanges);
+        inputEl.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') inputEl.blur();
+            if (e.key === 'Escape') fetchAndRenderSorted();
+        });
+    };
+
     const handleDeleteBoard = () => {
         const modal = document.createElement('div');
         modal.className = 'confirm-modal-overlay';
@@ -135,13 +324,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     body: JSON.stringify({ share_link: SHARE_LINK })
                 });
                 if (!response.ok) throw new Error('Delete board failed on server');
-                
-                // Redirige vers la page d'accueil après la suppression
                 window.location.href = 'index.php';
-
             } catch (error) {
                 console.error('Delete board failed:', error);
-                // Utilise une simple alerte pour l'erreur car la page va bientôt changer
                 alert('La suppression du tableau a échoué.');
             } finally {
                 if (document.body.contains(modal)) {
@@ -151,14 +336,50 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     };
     
-    addItemForm.addEventListener('submit', async (e) => { /* ... (code existant non modifié) ... */ });
-    itemsListEl.addEventListener('input', (e) => { /* ... (code existant non modifié) ... */ });
-    itemsListEl.addEventListener('change', (e) => { /* ... (code existant non modifié) ... */ });
-    updatePrioBtn.addEventListener('click', fetchAndRenderSorted);
-    itemsListEl.addEventListener('click', (e) => { /* ... (code existant non modifié) ... */ });
+    addItemForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const title = itemTitleInput.value.trim();
+        if (!title) return;
 
-    // NOUVEAU: Ajout de l'écouteur d'événement pour le bouton de suppression du tableau
+        try {
+            await fetch('api.php?path=item', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ board_link: SHARE_LINK, title: title })
+            });
+            itemTitleInput.value = '';
+            await fetchAndRenderSorted();
+        } catch (error) {
+            console.error('Failed to add item:', error);
+        }
+    });
+
+    itemsListEl.addEventListener('input', (e) => {
+        if (e.target.type === 'range') {
+            e.target.nextElementSibling.textContent = e.target.value;
+        }
+    });
+
+    itemsListEl.addEventListener('change', (e) => {
+        if (e.target.type === 'range') {
+            handleVote(e.target.dataset.itemId);
+        }
+    });
+
+    updatePrioBtn.addEventListener('click', fetchAndRenderSorted);
     deleteBoardBtn.addEventListener('click', handleDeleteBoard);
+
+    itemsListEl.addEventListener('click', (e) => {
+        const target = e.target.closest('.action-btn');
+        if (!target) return;
+        
+        const itemId = target.closest('.item-card').dataset.itemId;
+        if (target.classList.contains('delete-btn')) {
+            handleDeleteItem(itemId);
+        } else if (target.classList.contains('edit-btn')) {
+            handleEditItem(itemId);
+        }
+    });
 
     fetchAndRenderSorted();
     setInterval(fetchAndUpdateIndicators, 5000);
