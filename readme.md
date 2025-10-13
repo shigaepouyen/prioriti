@@ -13,6 +13,7 @@ L'accès pour les participants se fait via un simple lien partageable, sans aucu
 - **Code Couleur Visuel** : Chaque action est colorée (vert, jaune, gris, rouge) en fonction de sa position dans la matrice Impact/Effort pour une analyse instantanée.  
 - **Mise à Jour Manuelle** : Les scores se mettent à jour en temps réel, mais le tri visuel n'est appliqué que sur clic pour une interface stable.  
 - **Gestion des Actions** : Modifiez le libellé d'une action ou supprimez-la directement depuis l'interface.  
+- **Administration de Tableau** : Supprimez un tableau entier et toutes ses données lorsque la session de priorisation est terminée.
 - **Vue Matrice d'Analyse** : Visualisez toutes vos actions sur un graphique à 4 quadrants pour une prise de décision éclairée.  
 - **Léger et Portable** : Conçu avec PHP et SQLite, il peut être déployé sur la plupart des hébergements web par un simple glisser-déposer.  
 

@@ -44,7 +44,6 @@ switch ($resource) {
         }
         break;
 
-    // NOUVEAU: Endpoints pour la mise à jour et la suppression
     case 'updateItem':
         if ($method === 'POST') {
             updateItem();
@@ -54,6 +53,13 @@ switch ($resource) {
     case 'deleteItem':
         if ($method === 'POST') {
             deleteItem();
+        }
+        break;
+
+    // NOUVEAU: Endpoint pour la suppression d'un tableau
+    case 'deleteBoard':
+        if ($method === 'POST') {
+            deleteBoard();
         }
         break;
 
@@ -116,7 +122,6 @@ function getBoardData($share_link) {
         $stmt->execute([':board_id' => $board['id']]);
         $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
         
-        // Récupérer les votes du participant actuel si son ID est fourni
         $participant_id = isset($_GET['participant_id']) ? $_GET['participant_id'] : null;
         if ($participant_id) {
             $stmt = $pdo->prepare("SELECT item_id, impact_score, effort_score FROM votes WHERE participant_id = :pid AND item_id IN (SELECT id FROM items WHERE board_id = :bid)");
@@ -134,37 +139,19 @@ function getBoardData($share_link) {
             $item['priority_score'] = ($item['avg_effort'] > 0) ? round($item['avg_impact'] / $item['avg_effort'], 2) : 0;
             $item['my_vote'] = $my_votes[$item['id']] ?? null;
 
-            // Déterminer la catégorie du quadrant pour le tri
-            if ($item['avg_impact'] >= 5 && $item['avg_effort'] < 5) {
-                $item['quadrant_category'] = 'quick-win';
-            } elseif ($item['avg_impact'] >= 5 && $item['avg_effort'] >= 5) {
-                $item['quadrant_category'] = 'major-project';
-            } elseif ($item['avg_impact'] < 5 && $item['avg_effort'] < 5) {
-                $item['quadrant_category'] = 'filler';
-            } else {
-                $item['quadrant_category'] = 'time-sink';
-            }
+            if ($item['avg_impact'] >= 5 && $item['avg_effort'] < 5) { $item['quadrant_category'] = 'quick-win'; }
+            elseif ($item['avg_impact'] >= 5 && $item['avg_effort'] >= 5) { $item['quadrant_category'] = 'major-project'; }
+            elseif ($item['avg_impact'] < 5 && $item['avg_effort'] < 5) { $item['quadrant_category'] = 'filler'; }
+            else { $item['quadrant_category'] = 'time-sink'; }
         }
         
-        // Trie les items par catégorie puis par score
         usort($items, function ($a, $b) {
-            $categoryOrder = [
-                'quick-win' => 4,
-                'major-project' => 3,
-                'filler' => 2,
-                'time-sink' => 1
-            ];
-        
+            $categoryOrder = ['quick-win' => 4, 'major-project' => 3, 'filler' => 2, 'time-sink' => 1];
             $aCategoryValue = $categoryOrder[$a['quadrant_category']] ?? 0;
             $bCategoryValue = $categoryOrder[$b['quadrant_category']] ?? 0;
-        
-            if ($aCategoryValue !== $bCategoryValue) {
-                return $bCategoryValue <=> $aCategoryValue; // Trie par catégorie d'abord
-            }
-        
-            return $b['priority_score'] <=> $a['priority_score']; // Puis par score si la catégorie est la même
+            if ($aCategoryValue !== $bCategoryValue) { return $bCategoryValue <=> $aCategoryValue; }
+            return $b['priority_score'] <=> $a['priority_score'];
         });
-
 
         echo json_encode(['board' => $board, 'items' => $items]);
 
@@ -241,7 +228,6 @@ function submitVote() {
     }
 }
 
-// NOUVEAU: Fonction pour mettre à jour une action
 function updateItem() {
     $data = json_decode(file_get_contents('php://input'), true);
     if (empty($data['item_id']) || !isset($data['title'])) {
@@ -266,7 +252,6 @@ function updateItem() {
     }
 }
 
-// NOUVEAU: Fonction pour supprimer une action
 function deleteItem() {
     $data = json_decode(file_get_contents('php://input'), true);
     if (empty($data['item_id'])) {
@@ -277,7 +262,6 @@ function deleteItem() {
 
     try {
         $pdo = getDB();
-        // La contrainte 'ON DELETE CASCADE' dans la BDD supprime automatiquement les votes associés
         $stmt = $pdo->prepare("DELETE FROM items WHERE id = :item_id");
         $stmt->execute([':item_id' => $data['item_id']]);
         
@@ -286,6 +270,29 @@ function deleteItem() {
     } catch (PDOException $e) {
         http_response_code(500);
         echo json_encode(['error' => 'Failed to delete item: ' . $e->getMessage()]);
+    }
+}
+
+// NOUVEAU: Fonction pour supprimer un tableau
+function deleteBoard() {
+    $data = json_decode(file_get_contents('php://input'), true);
+    if (empty($data['share_link'])) {
+        http_response_code(400);
+        echo json_encode(['error' => 'Share link is required']);
+        return;
+    }
+
+    try {
+        $pdo = getDB();
+        // La contrainte 'ON DELETE CASCADE' s'occupe de supprimer les items et les votes associés
+        $stmt = $pdo->prepare("DELETE FROM boards WHERE share_link = :share_link");
+        $stmt->execute([':share_link' => $data['share_link']]);
+        
+        echo json_encode(['success' => true]);
+
+    } catch (PDOException $e) {
+        http_response_code(500);
+        echo json_encode(['error' => 'Failed to delete board: ' . $e->getMessage()]);
     }
 }
 ?>
