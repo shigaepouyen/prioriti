@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analyse Matrice - Prioriti</title>
+    <!-- Importation des bibliothèques Chart.js et des plugins nécessaires -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-annotation/1.4.0/chartjs-plugin-annotation.min.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f4f7f9;
+            color: #333;
+            display: grid;
+            place-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 1rem;
+        }
+        .container {
+            width: 100%;
+            max-width: 900px;
+            background: #fff;
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 0.5rem;
+        }
+        h2 {
+            text-align: center;
+            margin-bottom: 2rem;
+            font-weight: normal;
+            color: #666;
+            font-size: 1.2rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Analyse Stratégique - Matrice Impact/Effort</h1>
+        <h2 id="board-title">Chargement du tableau...</h2>
+        <canvas id="priorityMatrix"></canvas>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const boardTitleEl = document.getElementById('board-title');
+            const canvasEl = document.getElementById('priorityMatrix');
+            const ctx = canvasEl.getContext('2d');
+
+            // --- 1. Récupérer l'ID du tableau depuis l'URL ---
+            const params = new URLSearchParams(window.location.search);
+            const shareLink = params.get('id');
+
+            if (!shareLink) {
+                boardTitleEl.textContent = "Erreur : Aucun ID de tableau fourni dans l'URL.";
+                return;
+            }
+
+            // --- 2. Fonction pour appeler l'API et récupérer les données réelles ---
+            const fetchBoardData = async () => {
+                try {
+                    const response = await fetch(`api.php?path=board/${shareLink}`);
+                    if (!response.ok) {
+                        throw new Error(`Le tableau "${shareLink}" n'a pas pu être chargé.`);
+                    }
+                    const data = await response.json();
+                    boardTitleEl.textContent = data.board.name;
+                    renderChart(data.items);
+                } catch (error) {
+                    console.error(error);
+                    boardTitleEl.textContent = error.message;
+                }
+            };
+
+            // --- 3. Fonction pour dessiner le graphique avec les données ---
+            const renderChart = (items) => {
+                const chartData = {
+                    datasets: [{
+                        label: 'Actions',
+                        data: items.map(item => ({
+                            x: item.avg_effort,
+                            y: item.avg_impact,
+                            label: item.title
+                        })),
+                        backgroundColor: 'rgba(0, 123, 255, 0.7)',
+                        pointRadius: 10,
+                        pointHoverRadius: 15
+                    }]
+                };
+
+                const config = {
+                    type: 'scatter',
+                    data: chartData,
+                    plugins: [ChartDataLabels],
+                    options: {
+                        aspectRatio: 1,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        const point = context.raw;
+                                        return `${point.label} (Effort: ${point.x}, Impact: ${point.y})`;
+                                    }
+                                }
+                            },
+                            datalabels: {
+                                anchor: 'end',
+                                align: 'end',
+                                formatter: (value) => value.label,
+                                font: { weight: 'bold' }
+                            },
+                            annotation: {
+                                annotations: {
+                                    line1: { type: 'line', xMin: 5, xMax: 5, borderColor: 'rgba(0,0,0,0.2)', borderWidth: 2, borderDash: [6, 6] },
+                                    line2: { type: 'line', yMin: 5, yMax: 5, borderColor: 'rgba(0,0,0,0.2)', borderWidth: 2, borderDash: [6, 6] },
+                                    box1: { type: 'box', xMin: 0, xMax: 5, yMin: 5, yMax: 10, backgroundColor: 'rgba(40, 167, 69, 0.1)' },
+                                    box2: { type: 'box', xMin: 5, xMax: 10, yMin: 5, yMax: 10, backgroundColor: 'rgba(255, 193, 7, 0.1)' },
+                                    box3: { type: 'box', xMin: 0, xMax: 5, yMin: 0, yMax: 5, backgroundColor: 'rgba(108, 117, 125, 0.1)' },
+                                    box4: { type: 'box', xMin: 5, xMax: 10, yMin: 0, yMax: 5, backgroundColor: 'rgba(220, 53, 69, 0.1)' },
+                                    label1: { type: 'label', xValue: 2.5, yValue: 9.5, content: 'Victoires Rapides', font: { size: 14, weight: 'bold' }, color: 'rgba(40, 167, 69, 0.7)'},
+                                    label2: { type: 'label', xValue: 7.5, yValue: 9.5, content: 'Projets Majeurs', font: { size: 14, weight: 'bold' }, color: 'rgba(255, 193, 7, 0.7)'},
+                                    label3: { type: 'label', xValue: 2.5, yValue: 0.5, content: 'Tâches de remplissage', font: { size: 14, weight: 'bold' }, color: 'rgba(108, 117, 125, 0.7)'},
+                                    label4: { type: 'label', xValue: 7.5, yValue: 0.5, content: 'Gouffres à temps', font: { size: 14, weight: 'bold' }, color: 'rgba(220, 53, 69, 0.7)'}
+                                }
+                            }
+                        },
+                        scales: {
+                            x: { title: { display: true, text: 'Effort →', font: { size: 16 } }, min: 0, max: 10 },
+                            y: { title: { display: true, text: 'Impact →', font: { size: 16 } }, min: 0, max: 10 }
+                        }
+                    }
+                };
+                
+                new Chart(ctx, config);
+            };
+
+            // --- 4. Lancer le processus ---
+            fetchBoardData();
+        });
+    </script>
+</body>
+</html>
+
