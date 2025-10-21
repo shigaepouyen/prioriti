@@ -1,3 +1,5 @@
+![Status: Stable](https://img.shields.io/badge/status-Stable-brightgreen)
+
 # 📊 Prioriti - Application de Priorisation Collaborative
 
 Prioriti est une application web minimaliste et auto-hébergeable conçue pour aider les petites équipes, associations ou groupes à lister et prioriser des idées de manière collaborative. Elle utilise la matrice Impact/Effort pour calculer, classer et visualiser les actions, transformant une simple liste d'idées en un véritable plan stratégique.
