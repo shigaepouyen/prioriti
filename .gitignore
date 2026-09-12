@@ -1,0 +1,7 @@
+# Base SQLite generee par setup.php
+*.db
+*.sqlite
+*.sqlite3
+
+# macOS
+.DS_Store
