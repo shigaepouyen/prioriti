@@ -1,0 +1,4 @@
+# La base contient tous les tableaux et leurs liens : jamais téléchargeable.
+<FilesMatch "\.(db|sqlite3?|db-journal|db-wal|db-shm)$">
+    Require all denied
+</FilesMatch>

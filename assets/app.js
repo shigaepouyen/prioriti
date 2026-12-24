@@ -207,6 +207,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
+                    board_link: SHARE_LINK,
                     item_id: parseInt(itemId, 10),
                     participant_id: participantId,
                     impact: parseInt(impactSlider.value, 10),
@@ -243,7 +244,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const response = await fetch(`api.php?path=deleteItem`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ item_id: parseInt(itemId, 10) })
+                    body: JSON.stringify({ board_link: SHARE_LINK, item_id: parseInt(itemId, 10) })
                 });
                 if (!response.ok) throw new Error('Delete failed on server');
                 await fetchAndRenderSorted();
@@ -280,7 +281,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     const response = await fetch(`api.php?path=updateItem`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ item_id: parseInt(itemId, 10), title: newTitle })
+                        body: JSON.stringify({ board_link: SHARE_LINK, item_id: parseInt(itemId, 10), title: newTitle })
                     });
                      if (!response.ok) throw new Error('Update failed on server');
                 } catch (error) {
