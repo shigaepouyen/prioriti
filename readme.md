@@ -62,4 +62,4 @@ L'accès pour les participants se fait via un simple lien partageable, sans aucu
 
 ## ⚖️ Licence
 
-Ce projet est distribué sous la licence MIT.
+Ce projet est distribué sous la [licence MIT](LICENSE).
