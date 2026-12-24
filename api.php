@@ -71,6 +71,22 @@ switch ($resource) {
 
 // --- Fonctions des Endpoints ---
 
+/**
+ * Vérifie que l'action appartient au tableau dont on présente le lien.
+ * Sans ça, deviner un numéro suffirait pour toucher aux tableaux des autres.
+ */
+function itemBelongsToBoard($pdo, $itemId, $boardLink) {
+    if (!is_string($boardLink) || $boardLink === '') return false;
+    $stmt = $pdo->prepare("SELECT 1 FROM items i JOIN boards b ON b.id = i.board_id WHERE i.id = :item_id AND b.share_link = :share_link");
+    $stmt->execute([':item_id' => (int)$itemId, ':share_link' => $boardLink]);
+    return (bool)$stmt->fetchColumn();
+}
+
+function rejectUnknownItem() {
+    http_response_code(404);
+    echo json_encode(['error' => 'Item not found on this board']);
+}
+
 function createBoard() {
     $data = json_decode(file_get_contents('php://input'), true);
     if (empty($data['name'])) {
@@ -202,9 +218,20 @@ function submitVote() {
             return;
         }
     }
+    foreach (['impact', 'effort'] as $field) {
+        if (filter_var($data[$field], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 10]]) === false) {
+            http_response_code(400);
+            echo json_encode(['error' => "{$field} must be between 1 and 10"]);
+            return;
+        }
+    }
 
     try {
         $pdo = getDB();
+        if (!itemBelongsToBoard($pdo, $data['item_id'], $data['board_link'] ?? null)) {
+            rejectUnknownItem();
+            return;
+        }
         $sql = "
             INSERT INTO votes (item_id, participant_id, impact_score, effort_score)
             VALUES (:item_id, :participant_id, :impact, :effort)
@@ -238,6 +265,10 @@ function updateItem() {
 
     try {
         $pdo = getDB();
+        if (!itemBelongsToBoard($pdo, $data['item_id'], $data['board_link'] ?? null)) {
+            rejectUnknownItem();
+            return;
+        }
         $stmt = $pdo->prepare("UPDATE items SET title = :title WHERE id = :item_id");
         $stmt->execute([
             ':title' => htmlspecialchars($data['title']),
@@ -262,6 +293,10 @@ function deleteItem() {
 
     try {
         $pdo = getDB();
+        if (!itemBelongsToBoard($pdo, $data['item_id'], $data['board_link'] ?? null)) {
+            rejectUnknownItem();
+            return;
+        }
         $stmt = $pdo->prepare("DELETE FROM items WHERE id = :item_id");
         $stmt->execute([':item_id' => $data['item_id']]);
         
